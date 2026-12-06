@@ -1,9 +1,0 @@
-{
-  "name": "Наша обратная связь",
-  "short_name": "Мы",
-  "start_url": "./",
-  "display": "standalone",
-  "background_color": "#211821",
-  "theme_color": "#211821",
-  "lang": "ru"
-}
