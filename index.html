@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#211821">
+  <meta name="description" content="Приватный дневник обратной связи для двоих">
+  <title>Наша обратная связь</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icons/heart.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./css/main.css">
+  <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/dashboard.css">
+  <link rel="stylesheet" href="./css/responsive.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <main id="auth-screen" class="auth-screen">
+    <section class="auth-card glass">
+      <div class="brand-mark">♡</div>
+      <p class="eyebrow">ПРОСТРАНСТВО ДЛЯ ДВОИХ</p>
+      <h1>Наша обратная связь</h1>
+      <p class="muted">Делимся мыслями, чтобы быть ещё ближе</p>
+      <form id="login-form" class="stack-form">
+        <label for="email">Электронная почта</label>
+        <input id="email" name="email" type="email" autocomplete="username" required placeholder="you@example.com">
+        <label for="password">Пароль</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Ваш пароль">
+        <button class="btn btn-primary" type="submit">Войти</button>
+        <p id="auth-error" class="form-error" role="alert"></p>
+      </form>
+      <p class="tiny muted">Регистрация закрыта. Доступ предоставляется только двум заранее добавленным аккаунтам.</p>
+    </section>
+  </main>
+
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="side-brand">
+        <div class="brand-hearts">♡♡</div>
+        <div class="side-brand-title">Мы <span>♡</span></div>
+        <p>Говорим. Слушаем.<br>Растём вместе.</p>
+      </div>
+      <nav class="side-nav" aria-label="Основная навигация">
+        <button class="nav-item active" data-view="home"><span>⌂</span>Главная</button>
+        <button class="nav-item" data-view="home" data-category="Быт"><span>▦</span>Быт</button>
+        <button class="nav-item" data-view="home" data-category="Общение"><span>☏</span>Общение</button>
+        <button class="nav-item" data-view="home" data-category="Свидания"><span>♡</span>Свидания</button>
+        <button class="nav-item" data-view="home" data-category="Близость"><span>ღ</span>Близость</button>
+        <button class="nav-item" data-view="home" data-category="Планы на будущее"><span>☆</span>Планы на будущее</button>
+        <button class="nav-item nav-spaced" data-view="archive"><span>◷</span>Архив записей</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <button class="nav-item" id="settings-button"><span>⚙</span>Настройки</button>
+        <button class="nav-item" id="logout-button"><span>↪</span>Выйти</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="hero glass">
+        <div class="hero-copy">
+          <p class="eyebrow">НАШЕ ОБЩЕЕ ПРОСТРАНСТВО</p>
+          <h1>Наша обратная связь</h1>
+          <p>Делимся мыслями, чтобы быть ещё ближе <span class="pink">♡</span></p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <span class="floating-heart heart-a">♡</span>
+          <span class="floating-heart heart-b">♡</span>
+          <div class="cat-pair">🐈‍⬛ 🐈</div>
+          <span class="floating-heart heart-c">♥</span>
+        </div>
+        <div class="hero-date"><span>▦</span><span id="current-period">Последние 30 дней</span></div>
+      </header>
+
+      <div class="topbar">
+        <div class="tabs">
+          <button class="tab active" data-view="home">⌂ <span>Главная</span></button>
+          <button class="tab" data-view="archive">▤ <span>Все записи</span></button>
+        </div>
+        <div class="top-actions">
+          <button id="notification-button" class="icon-button" aria-label="Уведомления">♧<span id="notification-dot" class="notification-dot hidden"></span></button>
+          <span id="user-label" class="user-label">Пользователь</span>
+          <button id="new-entry-button" class="btn btn-primary">＋ Новая запись</button>
+        </div>
+      </div>
+
+      <section id="home-view" class="view">
+        <div class="stats-grid">
+          <article class="stat-card glass positive-card">
+            <div class="stat-face positive-face">●</div>
+            <div><p class="stat-number" id="positive-count">0</p><p class="stat-label">положительных записей</p></div>
+            <span class="stat-trend positive-text">↗</span>
+            <div class="sparkline green-spark"></div>
+          </article>
+          <article class="stat-card glass negative-card">
+            <div class="stat-face negative-face">●</div>
+            <div><p class="stat-number" id="negative-count">0</p><p class="stat-label">отрицательных записей</p></div>
+            <span class="stat-trend negative-text">↘</span>
+            <div class="sparkline pink-spark"></div>
+          </article>
+          <article class="stat-card glass mood-card">
+            <div><p class="stat-label">Средняя оценка настроения</p><p class="mood-number"><span id="average-mood">—</span><small> / 10</small></p></div>
+            <div class="mood-face">☺</div>
+          </article>
+        </div>
+
+        <div class="dashboard-grid">
+          <article class="panel glass chart-panel">
+            <div class="panel-heading"><h2>▥ Динамика настроений</h2><div class="legend"><span><i class="legend-dot green"></i>Позитив</span><span><i class="legend-dot pink-dot"></i>Негатив</span></div></div>
+            <div class="chart-wrap"><canvas id="mood-chart" aria-label="График настроений" role="img"></canvas></div>
+          </article>
+          <article class="panel glass category-panel">
+            <div class="panel-heading"><h2>🏆 Топ категорий</h2></div>
+            <div id="top-categories" class="category-list"><p class="muted">Пока нет записей</p></div>
+          </article>
+        </div>
+
+        <div class="bottom-grid">
+          <article class="panel glass recent-panel">
+            <div class="panel-heading"><h2>☆ Недавние записи</h2><button class="text-button" data-view="archive">Все записи →</button></div>
+            <div id="recent-entries" class="recent-list"><p class="muted">Добавьте первую запись.</p></div>
+          </article>
+          <article class="encouragement glass">
+            <div class="encouragement-heart">♡</div>
+            <div><h2>Вы отлично справляетесь!</h2><p>Больше открытого общения —<br>больше понимания <span class="pink">♡</span></p></div>
+            <div class="hands-art" aria-hidden="true">🫶</div>
+          </article>
+        </div>
+      </section>
+
+      <section id="archive-view" class="view hidden">
+        <article class="panel glass archive-panel">
+          <div class="panel-heading"><div><p class="eyebrow">ОБЩАЯ ИСТОРИЯ</p><h2>Архив записей</h2></div><button id="archive-new-button" class="btn btn-primary">＋ Новая запись</button></div>
+          <div class="filters">
+            <input id="search-filter" type="search" placeholder="Поиск по тексту…">
+            <select id="category-filter"><option value="">Все категории</option></select>
+            <select id="sentiment-filter"><option value="">Все типы</option><option value="positive">Позитивные</option><option value="negative">Негативные</option></select>
+            <select id="author-filter"><option value="">Все авторы</option></select>
+            <input id="date-from" type="date" aria-label="Дата от">
+            <input id="date-to" type="date" aria-label="Дата до">
+            <button id="clear-filters" class="btn btn-quiet">Сбросить</button>
+          </div>
+          <div id="archive-entries" class="archive-list"><p class="muted">Загрузка записей…</p></div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="entry-dialog" class="modal glass">
+    <form id="entry-form" method="dialog" class="modal-form">
+      <div class="modal-heading"><div><p class="eyebrow">ОБЩАЯ ИСТОРИЯ</p><h2 id="entry-dialog-title">Новая запись</h2></div><button type="button" class="icon-button" data-close-dialog aria-label="Закрыть">×</button></div>
+      <input type="hidden" id="entry-id">
+      <label for="entry-title">Заголовок</label><input id="entry-title" maxlength="120" required placeholder="О чём хочется рассказать?">
+      <label for="entry-content">Текст записи</label><textarea id="entry-content" rows="5" maxlength="10000" required placeholder="Опишите ситуацию, свои мысли и чувства…"></textarea>
+      <div class="form-two">
+        <div><label for="entry-category">Категория</label><select id="entry-category" required><option>Быт</option><option>Общение</option><option>Свидания</option><option>Близость</option><option>Планы на будущее</option></select></div>
+        <div><label for="entry-sentiment">Тип записи</label><select id="entry-sentiment"><option value="positive">Положительная</option><option value="negative">Отрицательная</option></select></div>
+      </div>
+      <label for="entry-mood">Оценка настроения: <strong id="mood-value">7</strong>/10</label>
+      <input id="entry-mood" type="range" min="1" max="10" value="7">
+      <p id="entry-owner-note" class="tiny muted"></p>
+      <div class="modal-actions"><button type="button" class="btn btn-quiet" data-close-dialog>Отмена</button><button type="submit" class="btn btn-primary">Сохранить запись</button></div>
+      <p id="entry-error" class="form-error"></p>
+    </form>
+  </dialog>
+
+  <dialog id="notifications-dialog" class="modal glass">
+    <div class="modal-form"><div class="modal-heading"><h2>Уведомления</h2><button class="icon-button" data-close-dialog aria-label="Закрыть">×</button></div>
+      <div class="notification-settings"><p class="muted">Новые события в общей истории.</p><button id="enable-push-button" class="btn btn-secondary">Включить уведомления браузера</button></div>
+      <div id="notifications-list" class="notifications-list"></div>
+    </div>
+  </dialog>
+
+  <dialog id="settings-dialog" class="modal glass">
+    <div class="modal-form"><div class="modal-heading"><h2>Настройки</h2><button class="icon-button" data-close-dialog aria-label="Закрыть">×</button></div>
+      <p class="muted">Настройки уведомлений и приватности.</p>
+      <label class="setting-row"><span>Браузерные уведомления</span><input id="push-toggle" type="checkbox"></label>
+      <p class="tiny muted">Для получения уведомлений при закрытой вкладке потребуется разрешение браузера и настройка Web Push на сервере.</p>
+      <button id="settings-enable-push" class="btn btn-secondary">Настроить уведомления</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
