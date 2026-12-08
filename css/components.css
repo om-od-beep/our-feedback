@@ -6,3 +6,9 @@
 .reaction-button{border:1px solid var(--line);border-radius:20px;padding:5px 10px;background:rgba(255,255,255,.05);color:var(--text)}
 .reaction-button.active{background:rgba(213,107,159,.22);border-color:var(--pink)}
 .initiative-badge{color:#e7b6dc}
+.comments{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:8px}
+.comment{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+.comment p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.comment-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;opacity:.75}
+.comment-form{display:flex;gap:8px}
+.comment-input{flex:1;min-width:0;border:1px solid var(--line);border-radius:14px;padding:9px 12px;background:rgba(255,255,255,.05);color:inherit;font:inherit}

@@ -1,6 +1,6 @@
 import { supabase } from "./supabase.js";
 import { getSession, bindLogin, signOut } from "./auth.js";
-import { listEntries, saveEntry, deleteEntry, listNotifications, getReactions, setReaction, getProfile, updateAvatar } from "./entries.js";
+import { listEntries, saveEntry, deleteEntry, listNotifications, getReactions, setReaction, getProfile, updateAvatar, getComments, addComment, deleteComment } from "./entries.js";
 import { renderMoodChart } from "./charts.js";
 import { bindFilters, filterEntries } from "./filters.js";
 import { setupRealtime, showNotifications, enableBrowserNotifications } from "./notifications.js";
@@ -8,12 +8,28 @@ import { installCopyDeterrents } from "./protection.js";
 import { $, $$, toast, escapeHTML, formatDate, friendlyError } from "./utils.js";
 import { CATEGORIES } from "./config.js";
 
-let currentUser=null, currentMember=null, entries=[], profiles={}, reactions=[], activeCategory=null;
+let currentUser=null, currentMember=null, entries=[], profiles={}, reactions=[], comments=[], activeCategory=null;
 const entryDialog=$("#entry-dialog"), notificationDialog=$("#notifications-dialog"), settingsDialog=$("#settings-dialog");
 
 function showApp(){ $("#auth-screen").classList.add("hidden"); $("#app-shell").classList.remove("hidden"); }
 function showAuth(){ $("#app-shell").classList.add("hidden"); $("#auth-screen").classList.remove("hidden"); }
 function categoryColor(i){return ["#b77ad7","#c86a9d","#e49b91","#9a8acb","#7dbba5"][i%5];}
+function commentsBlock(e,own){
+  const list=comments.filter(c=>c.entry_id===e.id);
+  const items=list.map(c=>`<div class="comment"><div class="comment-meta"><span>${escapeHTML(profiles[c.author_id]||"Участник")} · ${formatDate(c.created_at)}</span>${c.author_id===currentUser.id?`<button class="mini-action" data-comment-delete="${c.id}" aria-label="Удалить комментарий">✕</button>`:""}</div><p>${escapeHTML(c.content)}</p></div>`).join("");
+  const form=own?"":`<div class="comment-form"><input class="comment-input" maxlength="2000" placeholder="Написать комментарий…" data-comment-input="${e.id}"><button class="mini-action" data-comment-send="${e.id}">Отправить</button></div>`;
+  return (items||form)?`<div class="comments">${items}${form}</div>`:"";
+}
+async function handleCommentClick(ev){
+  const send=ev.target.closest("[data-comment-send]"),del=ev.target.closest("[data-comment-delete]");
+  try{
+    if(send){const input=send.parentElement.querySelector("input"),text=input.value.trim();if(!text)return;send.disabled=true;await addComment(send.dataset.commentSend,currentUser.id,text);toast("Комментарий добавлен");}
+    else if(del){if(!confirm("Удалить комментарий?"))return;await deleteComment(del.dataset.commentDelete);}
+    else return;
+    comments=await getComments();renderArchive();renderCategory();
+  }catch(error){toast(friendlyError(error),"error");renderArchive();renderCategory();}
+}
+function handleCommentKey(ev){if(ev.key==="Enter"&&ev.target.matches("[data-comment-input]")){ev.preventDefault();ev.target.parentElement.querySelector("[data-comment-send]").click();}}
 function renderEntryCard(e,compact=false){
   const own=e.author_id===currentUser.id, positive=e.sentiment==="positive";
   const author=e.profiles?.display_name||profiles[e.author_id]||"Участник";
@@ -21,7 +37,7 @@ function renderEntryCard(e,compact=false){
   const initiative=e.initiative_author?`<span class="entry-badge initiative-badge">Инициатива: ${escapeHTML(e.initiative_author)}</span>`:"";
   const reactionControls=`<div class="category-reactions"><button class="reaction-button ${react==="up"?"active":""}" data-react="up" data-entry="${e.id}" aria-label="Нравится">👍</button><button class="reaction-button ${react==="down"?"active":""}" data-react="down" data-entry="${e.id}" aria-label="Не нравится">👎</button></div>`;
   return compact?`<div class="entry-row"><div class="entry-emoji ${positive?"":"negative"}">${positive?"☺":"☹"}</div><div><p class="entry-title">${escapeHTML(e.title)}</p><p class="entry-snippet">${escapeHTML(e.content)}</p><div class="entry-meta">${escapeHTML(e.category)} · ${escapeHTML(author)} · ${formatDate(e.created_at)}</div></div><div class="entry-actions">${own?`<button class="mini-action" data-edit="${e.id}" aria-label="Редактировать">⋯</button>`:""}</div></div>${reactionControls}`
-  :`<article class="archive-entry"><div class="archive-entry-head"><div><h3>${escapeHTML(e.title)}</h3><p>${escapeHTML(e.content)}</p></div><div class="archive-actions">${own?`<button class="mini-action" data-edit="${e.id}">Изменить</button><button class="mini-action" data-delete="${e.id}">Удалить</button>`:""}</div></div><div class="entry-badges"><span class="entry-badge">${escapeHTML(e.category)}</span><span class="entry-badge ${positive?"positive":"negative"}">${positive?"Положительная":"Отрицательная"}</span><span class="entry-badge">${e.mood_score}/10 настроение</span><span class="entry-badge">${e.rating_score||3}/5 оценка</span>${initiative}<span class="entry-badge">${escapeHTML(author)} · ${formatDate(e.created_at)}</span></div>${reactionControls}</article>`;
+  :`<article class="archive-entry"><div class="archive-entry-head"><div><h3>${escapeHTML(e.title)}</h3><p>${escapeHTML(e.content)}</p></div><div class="archive-actions">${own?`<button class="mini-action" data-edit="${e.id}">Изменить</button><button class="mini-action" data-delete="${e.id}">Удалить</button>`:""}</div></div><div class="entry-badges"><span class="entry-badge">${escapeHTML(e.category)}</span><span class="entry-badge ${positive?"positive":"negative"}">${positive?"Положительная":"Отрицательная"}</span><span class="entry-badge">${e.mood_score}/10 настроение</span><span class="entry-badge">${e.rating_score||3}/5 оценка</span>${initiative}<span class="entry-badge">${escapeHTML(author)} · ${formatDate(e.created_at)}</span></div>${reactionControls}${commentsBlock(e,own)}</article>`;
 }
 function renderDashboard(){
   const positive=entries.filter(e=>e.sentiment==="positive"),negative=entries.filter(e=>e.sentiment==="negative");
@@ -38,7 +54,7 @@ function renderArchive(){
   $("#archive-entries").innerHTML=filtered.map(e=>renderEntryCard(e)).join("")||'<p class="muted">По выбранным фильтрам ничего не найдено.</p>';
 }
 async function refresh(){
-  entries=await listEntries(); reactions=await getReactions().catch(()=>[]); renderDashboard(); renderArchive(); renderCategory();
+  entries=await listEntries(); reactions=await getReactions().catch(()=>[]); comments=await getComments().catch(()=>[]); renderDashboard(); renderArchive(); renderCategory();
   const notes=await listNotifications().catch(()=>[]);
   if(notes.some(n=>!n.read_at)) $("#notification-dot").classList.remove("hidden");
 }
@@ -116,6 +132,7 @@ async function boot(){
   $$("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>b.closest("dialog").close()));
   $$(".nav-item[data-view],.tab[data-view],.text-button[data-view]").forEach(b=>b.addEventListener("click",()=>switchView(b.dataset.view,b.dataset.category||null)));
   bindFilters(renderArchive,CATEGORIES);
+  ["#archive-entries","#category-entries"].forEach(id=>{$(id).addEventListener("click",handleCommentClick);$(id).addEventListener("keydown",handleCommentKey);});
   $("#recent-entries").addEventListener("click",e=>{const b=e.target.closest("[data-edit]"),react=e.target.closest("[data-react]");if(b)openEditEntry(b.dataset.edit);if(react)handleReaction(react.dataset.entry,react.dataset.react);});
   $("#archive-entries").addEventListener("click",e=>{const edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]"),react=e.target.closest("[data-react]");if(edit)openEditEntry(edit.dataset.edit);if(del)handleDelete(del.dataset.delete);if(react)handleReaction(react.dataset.entry,react.dataset.react);});
   $("#category-entries").addEventListener("click",e=>{const edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]"),react=e.target.closest("[data-react]");if(edit)openEditEntry(edit.dataset.edit);if(del)handleDelete(del.dataset.delete);if(react)handleReaction(react.dataset.entry,react.dataset.react);});

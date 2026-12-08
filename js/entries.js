@@ -32,3 +32,6 @@ export async function updateAvatar(user_id,avatar_url) {
   const {error}=await supabase.from("profiles").update({avatar_url}).eq("id",user_id);
   if(error) throw error;
 }
+export async function getComments(){const {data,error}=await supabase.from("entry_comments").select("id,entry_id,author_id,content,created_at").order("created_at",{ascending:true});if(error)throw error;return data||[];}
+export async function addComment(entry_id,author_id,content){const {error}=await supabase.from("entry_comments").insert({entry_id,author_id,content});if(error)throw error;}
+export async function deleteComment(id){const {error}=await supabase.from("entry_comments").delete().eq("id",id);if(error)throw error;}
